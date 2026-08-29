@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Murlidhar Filling Station - Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ioclBlue: '#0B2545',
+                        ioclOrange: '#FF6700',
+                        ioclDarkBlue: '#041220',
+                        ioclLightBg: '#F4F7FA'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.28/dist/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Tank liquid animation */
+        @keyframes wave {
+            0% { transform: translateX(0); }
+            50% { transform: translateX(-25%); }
+            100% { transform: translateX(-50%); }
+        }
+        .tank-wave {
+            background: repeat-x;
+            width: 200%;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 100%;
+            opacity: 0.4;
+            animation: wave 6s linear infinite;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #0B2545; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-ioclLightBg text-gray-800 antialiased selection:bg-ioclOrange selection:text-white">
+
+    <div id="loginScreen" class="fixed inset-0 bg-ioclBlue flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border-t-4 border-ioclOrange">
+            <div class="p-8 text-center bg-ioclDarkBlue text-white">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-ioclOrange text-white font-bold text-xl mb-3 shadow-lg">
+                    IOC
+                </div>
+                <h1 class="text-2xl font-bold tracking-wide">MURLIDHAR FILLING STATION</h1>
+                <p class="text-xs text-gray-300 mt-1 uppercase tracking-widest font-medium">Indian Oil Dealer Portal</p>
+            </div>
+            <div id="loginFormContainer" class="p-8 space-y-5">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">User Portal ID</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa-solid fa-user"></i></span>
+                        <input type="text" id="loginId" placeholder="Enter ID" class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange text-sm transition">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Passcode / Key</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa-solid fa-lock"></i></span>
+                        <input type="password" id="loginPassword" placeholder="Enter Passcode" class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange text-sm transition">
+                    </div>
+                </div>
+                <button type="button" onclick="handleLogin()" class="w-full bg-ioclOrange hover:bg-orange-600 text-white font-semibold py-3 rounded-lg shadow-md transition duration-200 text-sm uppercase tracking-wider">
+                    Login to Account
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="appContainer" class="min-h-screen flex flex-col hidden">
+        
+        <header class="bg-ioclBlue text-white shadow-md">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-lg bg-ioclOrange flex items-center justify-center font-bold text-lg shadow">
+                        IOC
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold leading-tight tracking-wide">MURLIDHAR FILLING STATION</h1>
+                        <p class="text-xs text-gray-300 font-medium">Indian Oil Dealer - Daily Accounts & Stock Management</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3 mt-2 sm:mt-0">
+                    <button onclick="switchMainTab('accounts')" id="navAccountsBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-ioclOrange text-white shadow transition flex items-center space-x-2">
+                        <i class="fa-solid fa-address-book"></i><span>Accounts</span>
+                    </button>
+                    <button onclick="switchMainTab('tanks')" id="navTanksBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-ioclBlue hover:bg-white/10 text-white border border-white/20 transition flex items-center space-x-2">
+                        <i class="fa-solid fa-gas-pump"></i><span>Tank Stock</span>
+                    </button>
+                    
+                    <div class="relative">
+                        <button onclick="toggleThreeDotsMenu()" class="w-9 h-9 bg-white/10 hover:bg-white/20 rounded-lg border border-white/20 flex items-center justify-center text-white transition" title="Customize Settings">
+                            <i class="fa-solid fa-ellipsis-vertical"></i>
+                        </button>
+                        <div id="threeDotsDropdown" class="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-200 py-2 hidden z-50 text-gray-800">
+                            <div class="px-4 py-2 border-b border-gray-100 font-bold text-xs uppercase text-ioclBlue flex items-center justify-between">
+                                <span>Settings & Config</span>
+                                <i class="fa-solid fa-sliders text-ioclOrange"></i>
+                            </div>
+                            <button onclick="openDefaultRateModal()" class="w-full text-left px-4 py-2.5 text-xs font-medium hover:bg-ioclLightBg flex items-center space-x-2 transition">
+                                <i class="fa-solid fa-indian-rupee-sign text-ioclOrange w-4"></i>
+                                <span>Default Rate per Liter</span>
+                            </button>
+                            <div class="border-t border-gray-100 my-1"></div>
+                            <div class="px-4 py-2 text-[10px] text-gray-400 italic">
+                                Murlidhar Filling Station v2.4
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-xs bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 flex items-center space-x-1.5 hidden sm:flex">
+                        <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                        <span>Active Users: <strong class="text-orange-300">1</strong></span>
+                    </div>
+                    <button onclick="handleLogout()" class="bg-red-600 hover:bg-red-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow transition">
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+
+            <div id="accountsTabSection" class="space-y-6">
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-ioclBlue text-white p-4 rounded-xl shadow-md border-b-4 border-ioclOrange flex flex-col justify-between">
+                        <span class="text-xs uppercase font-semibold text-gray-300 tracking-wider">Total Balance (All Accounts)</span>
+                        <div id="overallTotalBalance" class="text-2xl sm:text-3xl font-bold mt-2 text-orange-400">₹0.00</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex flex-col justify-between">
+                        <span class="text-xs uppercase font-semibold text-gray-500 tracking-wider">Total No. of Accounts</span>
+                        <div id="overallTotalAccounts" class="text-2xl sm:text-3xl font-bold text-ioclBlue mt-2">0</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs uppercase font-semibold text-gray-500 tracking-wider">Quick Actions</span>
+                            <div class="text-sm font-medium text-gray-700 mt-1">Manage Ledger Sheets</div>
+                        </div>
+                        <button onclick="openAddAccountModal()" class="bg-ioclOrange hover:bg-orange-600 text-white px-4 py-2.5 rounded-lg font-semibold text-sm shadow transition flex items-center space-x-2">
+                            <i class="fa-solid fa-plus"></i><span>Add New Sheet</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+                    
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 lg:col-span-1">
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa-solid fa-search text-xs"></i></span>
+                            <input type="text" id="accountSearchInput" oninput="filterAccountList()" placeholder="Search account name..." class="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                        </div>
+                        
+                        <div id="accountSidebarList" class="space-y-1.5 max-h-[550px] overflow-y-auto pr-1">
+                            </div>
+                    </div>
+
+                    <div class="lg:col-span-3 space-y-4">
+                        
+                        <div id="activeAccountContainer" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                                <div>
+                                    <h2 id="viewAccountName" class="text-xl font-bold text-ioclBlue">Select an Account</h2>
+                                    <p id="viewAccountSub" class="text-xs text-gray-500 mt-0.5">Vehicle / Code: - | Opening Balance: ₹0</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button onclick="generateSingleStatementPDF()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1.5">
+                                        <i class="fa-solid fa-file-pdf"></i><span>Statement (PDF)</span>
+                                    </button>
+                                    <button onclick="generateAllAccountsPDF()" class="bg-ioclBlue hover:bg-ioclDarkBlue text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1.5">
+                                        <i class="fa-solid fa-file-arrow-down"></i><span>All Accounts PDF</span>
+                                    </button>
+                                    <button onclick="openEditAccountModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1.5">
+                                        <i class="fa-solid fa-pen-to-square"></i><span>Edit Account</span>
+                                    </button>
+                                    <button onclick="deleteCurrentAccount()" class="bg-red-600 hover:bg-red-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1.5">
+                                        <i class="fa-solid fa-trash"></i><span>Delete Sheet</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex flex-wrap items-center justify-between bg-ioclLightBg p-3 rounded-lg border border-gray-200">
+                                <div class="flex items-center space-x-2">
+                                    <i class="fa-solid fa-wallet text-ioclOrange"></i>
+                                    <span class="text-xs font-bold uppercase text-gray-600">Current Total Balance:</span>
+                                </div>
+                                <span id="viewAccountBalance" class="text-lg font-bold text-ioclBlue">₹0.00</span>
+                            </div>
+
+                            <div class="mt-4 pt-4 border-t border-gray-100 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between">
+                                    <span class="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center space-x-1.5">
+                                        <i class="fa-solid fa-truck text-ioclOrange"></i><span>Vehicles & Live Status</span>
+                                    </span>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <input type="text" id="newVehicleInput" placeholder="Vehicle No." class="px-3 py-1 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange w-28">
+                                        <input type="number" step="any" id="newVehicleOpBal" placeholder="Op. Bal (₹)" class="px-3 py-1 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange w-24">
+                                        <button onclick="addVehicleToActiveAccount()" class="bg-ioclOrange hover:bg-orange-600 text-white px-3 py-1 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1">
+                                            <i class="fa-solid fa-plus"></i><span>Add Vehicle</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="vehicleLiveStatusContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-2">
+                                    </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1"><i class="fa-solid fa-calendar mr-1"></i> From Date</label>
+                                    <input type="date" id="filterFromDate" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1"><i class="fa-solid fa-calendar mr-1"></i> To Date</label>
+                                    <input type="date" id="filterToDate" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1"><i class="fa-solid fa-truck mr-1"></i> Vehicle No Filter</label>
+                                    <input type="text" id="filterVehicleNo" placeholder="e.g. 6101" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1"><i class="fa-solid fa-receipt mr-1"></i> Slip No Filter</label>
+                                    <input type="text" id="filterSlipNo" placeholder="e.g. 101" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                </div>
+                            </div>
+                            <div class="flex space-x-2 mt-3 pt-3 border-t border-gray-100">
+                                <button onclick="applyFilters()" class="flex-1 bg-ioclBlue hover:bg-ioclDarkBlue text-white py-2 px-3 rounded-lg text-xs font-semibold shadow transition flex items-center justify-center space-x-1.5">
+                                    <i class="fa-solid fa-filter"></i><span>Filter Entries</span>
+                                </button>
+                                <button onclick="resetFilters()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5">
+                                    <i class="fa-solid fa-rotate-right"></i><span>Reset</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bg-ioclBlue text-white rounded-xl p-3 shadow-md grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+                            <div>
+                                <span class="text-[10px] uppercase font-semibold text-gray-300">Filtered Entries</span>
+                                <div id="summaryFilteredCount" class="text-base font-bold mt-0.5">0</div>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-semibold text-gray-300">Total Liter</span>
+                                <div id="summaryTotalLiter" class="text-base font-bold mt-0.5">0.00 L</div>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-semibold text-gray-300">Total Debit (+)</span>
+                                <div id="summaryTotalDebit" class="text-base font-bold mt-0.5 text-orange-400">₹0.00</div>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-semibold text-gray-300">Total Credit (-)</span>
+                                <div id="summaryTotalCredit" class="text-base font-bold mt-0.5 text-emerald-400">₹0.00</div>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-semibold text-gray-300">Filter Net Balance</span>
+                                <div id="summaryNetBalance" class="text-base font-bold mt-0.5 text-white">₹0.00</div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center">
+                                <button onclick="toggleDirectEntryForm()" id="toggleEntryBtn" class="bg-ioclOrange hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-2">
+                                    <i class="fa-solid fa-plus"></i><span id="toggleEntryBtnText">Add New Entry</span>
+                                </button>
+                                <span id="currentDefaultRateBadge" class="text-xs text-gray-500 font-medium italic">Default Fuel: HSD | Default Rate: ₹98.47</span>
+                            </div>
+
+                            <div id="directEntryFormContainer" class="bg-white rounded-xl shadow-md border-2 border-ioclOrange p-4 space-y-3 hidden">
+                                <div class="flex justify-between items-center pb-2 border-b border-gray-100">
+                                    <span id="entryFormTitle" class="text-xs font-bold uppercase tracking-wider text-ioclBlue flex items-center space-x-1.5">
+                                        <i class="fa-solid fa-pen-to-square text-ioclOrange"></i><span>New Transaction Entry Line</span>
+                                    </span>
+                                    <button onclick="toggleDirectEntryForm()" class="text-gray-400 hover:text-gray-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                                <form id="directEntryForm" onsubmit="submitDirectEntry(event)" class="space-y-3">
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Date</label>
+                                            <input type="date" id="inlineDate" required class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Slip No.</label>
+                                            <input type="text" id="inlineSlip" placeholder="Slip / Bill No." class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Vehicle No.</label>
+                                            <select id="inlineVehicle" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                                <option value="">-- Unclassified Vehicle --</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Item / Fuel</label>
+                                            <select id="inlineItem" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                                <option value="DIESEL">DIESEL [HSD]</option>
+                                                <option value="PETROL">PETROL [MS]</option>
+                                                <option value="LUBRICANT">LUBRICANT / OTHER</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Quantity (L)</label>
+                                            <input type="number" step="any" id="inlineQnty" value="0" oninput="calculateInlineAmount()" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Rate (₹)</label>
+                                            <input type="number" step="any" id="inlineRate" value="98.47" oninput="calculateInlineAmount()" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Amount (₹)</label>
+                                            <input type="number" step="any" id="inlineAmount" value="0" readonly class="w-full px-3 py-1.5 text-xs bg-gray-100 border border-gray-300 rounded-lg font-semibold">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Cash/Bank (₹)</label>
+                                            <input type="number" step="any" id="inlineCashBank" value="0" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Debit (+) (₹)</label>
+                                            <input type="number" step="any" id="inlineDebit" value="0" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Credit (-) (₹)</label>
+                                            <input type="number" step="any" id="inlineCredit" value="0" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-end space-x-2 pt-1">
+                                        <button type="button" onclick="cancelEditEntry()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold">Cancel</button>
+                                        <button type="submit" id="saveEntryBtn" class="bg-ioclOrange hover:bg-orange-600 text-white px-5 py-2 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1.5">
+                                            <i class="fa-solid fa-plus"></i><span>Save Entry</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                            <div class="p-4 bg-gray-50 border-b border-gray-200 flex justify-between items-center">
+                                <span class="text-xs font-bold uppercase tracking-wider text-gray-700">Account Transaction Ledger</span>
+                                <span class="text-xs text-gray-500">Live updated</span>
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs">
+                                    <thead>
+                                        <tr class="bg-ioclDarkBlue text-white uppercase text-[11px] tracking-wider">
+                                            <th class="p-3">S.No</th>
+                                            <th class="p-3">Date</th>
+                                            <th class="p-3">Slip</th>
+                                            <th class="p-3">Vehicle</th>
+                                            <th class="p-3">Item</th>
+                                            <th class="p-3">Qnty (L)</th>
+                                            <th class="p-3">Rate</th>
+                                            <th class="p-3">Amount</th>
+                                            <th class="p-3">Cash/Bank</th>
+                                            <th class="p-3">Debit (+)</th>
+                                            <th class="p-3">Credit (-)</th>
+                                            <th class="p-3">Balance</th>
+                                            <th class="p-3 text-center">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="entriesTableBody" class="divide-y divide-gray-100">
+                                        </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <div id="tanksTabSection" class="space-y-6 hidden">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between pb-4 border-b border-gray-100">
+                        <div>
+                            <h2 class="text-xl font-bold text-ioclBlue">Tank Stock</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Real-time volumetric calculations, dip readings & transaction history logs (Capacity: 20,000 Liters each)</p>
+                        </div>
+                        <button onclick="openTankReadingModal()" class="bg-ioclOrange hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-pen-to-square"></i><span>Add / Update Readings</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        
+                        <div class="bg-ioclLightBg rounded-xl p-5 border border-gray-200 flex flex-col items-center shadow-sm">
+                            <div class="w-full flex justify-between items-center mb-3">
+                                <span class="font-bold text-sm text-ioclBlue">TANK 1 [MS - Petrol]</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700">Active</span>
+                            </div>
+                            
+                            <div class="relative w-36 h-48 bg-gray-200 rounded-full border-4 border-gray-400 overflow-hidden my-4 shadow-inner flex flex-col justify-end">
+                                <div id="tank1Liquid" class="w-full bg-amber-500 relative transition-all duration-700" style="height: 50%;">
+                                    <div class="tank-wave bg-amber-400"></div>
+                                </div>
+                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <span id="tank1Percent" class="text-sm font-bold text-gray-900 bg-white/80 px-2 py-1 rounded shadow">50%</span>
+                                </div>
+                            </div>
+
+                            <div class="w-full space-y-2 text-xs mt-2 divide-y divide-gray-200">
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Capacity:</span><span class="font-semibold">20,000 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Current Stock:</span><span id="tank1Volume" class="font-bold text-ioclOrange">10,000.00 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Ullage Space:</span><span id="tank1Ullage" class="font-semibold">10,000.00 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Last Op. Reading:</span><span id="tank1Op" class="font-semibold">0</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Last Cl. Reading:</span><span id="tank1Cl" class="font-semibold">10000</span></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-ioclLightBg rounded-xl p-5 border border-gray-200 flex flex-col items-center shadow-sm">
+                            <div class="w-full flex justify-between items-center mb-3">
+                                <span class="font-bold text-sm text-ioclBlue">TANK 2 [HSD - Diesel 1]</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700">Active</span>
+                            </div>
+                            
+                            <div class="relative w-36 h-48 bg-gray-200 rounded-full border-4 border-gray-400 overflow-hidden my-4 shadow-inner flex flex-col justify-end">
+                                <div id="tank2Liquid" class="w-full bg-blue-600 relative transition-all duration-700" style="height: 50%;">
+                                    <div class="tank-wave bg-blue-500"></div>
+                                </div>
+                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <span id="tank2Percent" class="text-sm font-bold text-gray-900 bg-white/80 px-2 py-1 rounded shadow">50%</span>
+                                </div>
+                            </div>
+
+                            <div class="w-full space-y-2 text-xs mt-2 divide-y divide-gray-200">
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Capacity:</span><span class="font-semibold">20,000 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Current Stock:</span><span id="tank2Volume" class="font-bold text-blue-600">10,000.00 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Ullage Space:</span><span id="tank2Ullage" class="font-semibold">10,000.00 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Last Op. Reading:</span><span id="tank2Op" class="font-semibold">0</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Last Cl. Reading:</span><span id="tank2Cl" class="font-semibold">10000</span></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-ioclLightBg rounded-xl p-5 border border-gray-200 flex flex-col items-center shadow-sm">
+                            <div class="w-full flex justify-between items-center mb-3">
+                                <span class="font-bold text-sm text-ioclBlue">TANK 3 [HSD - Diesel 2]</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700">Active</span>
+                            </div>
+                            
+                            <div class="relative w-36 h-48 bg-gray-200 rounded-full border-4 border-gray-400 overflow-hidden my-4 shadow-inner flex flex-col justify-end">
+                                <div id="tank3Liquid" class="w-full bg-blue-600 relative transition-all duration-700" style="height: 50%;">
+                                    <div class="tank-wave bg-blue-500"></div>
+                                </div>
+                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <span id="tank3Percent" class="text-sm font-bold text-gray-900 bg-white/80 px-2 py-1 rounded shadow">50%</span>
+                                </div>
+                            </div>
+
+                            <div class="w-full space-y-2 text-xs mt-2 divide-y divide-gray-200">
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Capacity:</span><span class="font-semibold">20,000 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Current Stock:</span><span id="tank3Volume" class="font-bold text-blue-600">10,000.00 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Ullage Space:</span><span id="tank3Ullage" class="font-semibold">10,000.00 Ltr</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Last Op. Reading:</span><span id="tank3Op" class="font-semibold">0</span></div>
+                                <div class="flex justify-between pt-1"><span class="text-gray-500">Last Cl. Reading:</span><span id="tank3Cl" class="font-semibold">10000</span></div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="pt-6 border-t border-gray-200">
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-ioclBlue mb-3"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i> Tank Stock Reading & Operation History Log</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-ioclDarkBlue text-white uppercase text-[11px] tracking-wider">
+                                        <th class="p-3">S.No</th>
+                                        <th class="p-3">Tank Name</th>
+                                        <th class="p-3">Opening Reading (Ltr)</th>
+                                        <th class="p-3">Opening Time</th>
+                                        <th class="p-3">Closing Reading (Ltr)</th>
+                                        <th class="p-3">Closing Time</th>
+                                        <th class="p-3">Available Stock (Ltr)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tankHistoryTableBody" class="divide-y divide-gray-100">
+                                    </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div id="addAccountModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-ioclBlue text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-sm uppercase tracking-wide">Add New Account Sheet</h3>
+                <button onclick="closeModal('addAccountModal')" class="text-white hover:text-orange-400"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="addAccountForm" onsubmit="submitAddAccount(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Account Name / Party Name</label>
+                    <input type="text" id="newAccName" required placeholder="e.g. M/s Sharma Transports" class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Code / Vehicle Details (Optional)</label>
+                    <input type="text" id="newAccCode" placeholder="e.g. RJ-27-CA-0000" class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Opening Balance (₹)</label>
+                    <input type="number" step="any" id="newAccOpeningBal" value="0" required class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeModal('addAccountModal')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-ioclOrange text-white rounded-lg text-xs font-semibold">Save Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="editAccountModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-ioclBlue text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-sm uppercase tracking-wide">Edit Account Details</h3>
+                <button onclick="closeModal('editAccountModal')" class="text-white hover:text-orange-400"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="editAccountForm" onsubmit="submitEditAccount(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Account Name</label>
+                    <input type="text" id="editAccName" required class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Vehicle / Code Details</label>
+                    <input type="text" id="editAccCode" class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Opening Balance (₹)</label>
+                    <input type="number" step="any" id="editAccOpeningBal" required class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeModal('editAccountModal')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-ioclOrange text-white rounded-lg text-xs font-semibold">Update Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="tankReadingModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="bg-ioclBlue text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-sm uppercase tracking-wide">Update Tank Dip Readings</h3>
+                <button onclick="closeModal('tankReadingModal')" class="text-white hover:text-orange-400"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="tankReadingForm" onsubmit="submitTankReadings(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Select Tank</label>
+                    <select id="tankSelectId" class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                        <option value="1">Tank 1 [MS - Petrol]</option>
+                        <option value="2">Tank 2 [HSD - Diesel 1]</option>
+                        <option value="3">Tank 3 [HSD - Diesel 2]</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Opening Reading (Ltr)</label>
+                        <input type="number" step="any" id="tankOpeningReading" required class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Closing Reading / Dip (Ltr)</label>
+                        <input type="number" step="any" id="tankClosingReading" required class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Opening Date & Time</label>
+                        <input type="datetime-local" id="tankOpDateTime" required class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Closing Date & Time</label>
+                        <input type="datetime-local" id="tankClDateTime" required class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeModal('tankReadingModal')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-ioclOrange text-white rounded-lg text-xs font-semibold">Update Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="defaultRateModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-sm overflow-hidden">
+            <div class="bg-ioclBlue text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-sm uppercase tracking-wide">Customize Default Rate</h3>
+                <button onclick="closeModal('defaultRateModal')" class="text-white hover:text-orange-400"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="defaultRateForm" onsubmit="submitDefaultRate(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Default Rate per Liter (₹)</label>
+                    <input type="number" step="any" id="customDefaultRateInput" required class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-ioclOrange">
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeModal('defaultRateModal')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-ioclOrange text-white rounded-lg text-xs font-semibold">Save Rate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STORE & STATE ---
+        let appData = {
+            defaultRate: 98.47,
+            accounts: [
+                {
+                    id: 1,
+                    name: "PARTY: 1",
+                    code: "TR-001",
+                    openingBalance: 0,
+                    vehicles: [
+                        { no: "RJ-27-CA-6101", openingBal: 0 },
+                        { no: "RJ-27-UA-8822", openingBal: 0 }
+                    ],
+                    entries: [
+                        { id: 1, date: "2026-08-25", slip: "101", vehicle: "RJ-27-CA-6101", item: "DIESEL", qnty: 50, rate: 98.47, amount: 4923.50, cashBank: 0, debit: 4923.50, credit: 0 },
+                        { id: 2, date: "2026-08-26", slip: "102", vehicle: "RJ-27-UA-8822", item: "DIESEL", qnty: 100, rate: 98.47, amount: 9847, cashBank: 9847, debit: 0, credit: 9847 }
+                    ]
+                }
+            ],
+            tanks: {
+                1: { capacity: 20000, opening: 0, closing: 10000, opTime: "2026-08-01 08:00", clTime: "2026-08-29 18:00" },
+                2: { capacity: 20000, opening: 0, closing: 12000, opTime: "2026-08-01 08:00", clTime: "2026-08-29 18:00" },
+                3: { capacity: 20000, opening: 0, closing: 8500, opTime: "2026-08-01 08:00", clTime: "2026-08-29 18:00" }
+            },
+            tankHistory: [
+                { id: 1, tankName: "Tank 1 [MS - Petrol]", opening: 0, closing: 10000, opTime: "2026-08-01 08:00", clTime: "2026-08-29 18:00", stock: 10000 },
+                { id: 2, tankName: "Tank 2 [HSD - Diesel 1]", opening: 0, closing: 12000, opTime: "2026-08-01 08:00", clTime: "2026-08-29 18:00", stock: 12000 },
+                { id: 3, tankName: "Tank 3 [HSD - Diesel 2]", opening: 0, closing: 8500, opTime: "2026-08-01 08:00", clTime: "2026-08-29 18:00", stock: 8500 }
+            ],
+            jsonBin: { 
+                binId: "6a8ee6c8f5f4af5e2944cfa4", 
+                masterKey: "$2a$10$/VlBcILI3nAynBtY1PbTs.speeWxoxqOcgvPuQKHWDQzzeDw/QyLa" 
+            }
+        };
+
+        let activeAccountId = 1;
+        let filteredEntriesCache = null;
+        let editingEntryId = null;
+
+        // --- LOCALSTORAGE & JSONBIN DIRECT INTEGRATED SYNC ---
+        function saveToLocal() {
+            localStorage.setItem('murlidhar_station_data', JSON.stringify(appData));
+            syncToJSONBin();
+        }
+
+        function loadFromLocal() {
+            const saved = localStorage.getItem('murlidhar_station_data');
+            if (saved) {
+                try {
+                    appData = JSON.parse(saved);
+                } catch(e) { console.error(e); }
+            }
+            if (!appData.accounts || appData.accounts.length === 0) {
+                appData.accounts = [{ id: 1, name: "PARTY: 1", code: "", openingBalance: 0, vehicles: [], entries: [] }];
+            }
+            if (appData.defaultRate === undefined) {
+                appData.defaultRate = 98.47;
+            }
+            appData.accounts.forEach(acc => {
+                if (acc.vehicles && acc.vehicles.length > 0 && typeof acc.vehicles[0] === 'string') {
+                    acc.vehicles = acc.vehicles.map(v => ({ no: v, openingBal: 0 }));
+                }
+            });
+            if (!appData.jsonBin || !appData.jsonBin.binId) {
+                appData.jsonBin = { 
+                    binId: "6a8ee6c8f5f4af5e2944cfa4", 
+                    masterKey: "$2a$10$/VlBcILI3nAynBtY1PbTs.speeWxoxqOcgvPuQKHWDQzzeDw/QyLa" 
+                };
+            }
+            activeAccountId = appData.accounts[0].id;
+        }
+
+        async function syncToJSONBin() {
+            if (!appData.jsonBin.binId || !appData.jsonBin.masterKey) return;
+            try {
+                await fetch(`https://api.jsonbin.io/v3/b/${appData.jsonBin.binId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': appData.jsonBin.masterKey
+                    },
+                    body: JSON.stringify(appData)
+                });
+            } catch(e) {}
+        }
+
+        async function pollJSONBin() {
+            if (!appData.jsonBin.binId || !appData.jsonBin.masterKey) return;
+            try {
+                const res = await fetch(`https://api.jsonbin.io/v3/b/${appData.jsonBin.binId}/latest`, {
+                    headers: { 'X-Master-Key': appData.jsonBin.masterKey }
+                });
+                const data = await res.json();
+                if (data && data.record) {
+                    appData = data.record;
+                    if (appData.defaultRate === undefined) appData.defaultRate = 98.47;
+                    appData.accounts.forEach(acc => {
+                        if (acc.vehicles && acc.vehicles.length > 0 && typeof acc.vehicles[0] === 'string') {
+                            acc.vehicles = acc.vehicles.map(v => ({ no: v, openingBal: 0 }));
+                        }
+                    });
+                    localStorage.setItem('murlidhar_station_data', JSON.stringify(appData));
+                    renderAll();
+                }
+            } catch(e) {}
+        }
+
+        // --- LOGIN HANDLER & PERSISTENT SESSION ---
+        function handleLogin() {
+            const id = document.getElementById('loginId').value.trim();
+            const pass = document.getElementById('loginPassword').value.trim();
+            if (id === 'admin' && pass === 'murlidhar123') {
+                localStorage.setItem('murlidhar_logged_in', 'true');
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('appContainer').classList.remove('hidden');
+                loadFromLocal();
+                renderAll();
+                setInterval(pollJSONBin, 10000);
+            } else {
+                alert('Invalid Login ID or Password.');
+            }
+        }
+
+        function handleLogout() {
+            localStorage.removeItem('murlidhar_logged_in');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('appContainer').classList.add('hidden');
+            document.getElementById('loginPassword').value = '';
+        }
+
+        // --- THREE DOTS MENU & DEFAULT RATE MODAL ---
+        function toggleThreeDotsMenu() {
+            const dropdown = document.getElementById('threeDotsDropdown');
+            dropdown.classList.toggle('hidden');
+        }
+
+        window.addEventListener('click', function(e) {
+            const dropdown = document.getElementById('threeDotsDropdown');
+            const btn = dropdown.previousElementSibling;
+            if (!dropdown.contains(e.target) && !btn.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        function openDefaultRateModal() {
+            document.getElementById('threeDotsDropdown').classList.add('hidden');
+            document.getElementById('customDefaultRateInput').value = appData.defaultRate;
+            document.getElementById('defaultRateModal').classList.remove('hidden');
+        }
+
+        function submitDefaultRate(e) {
+            e.preventDefault();
+            const newRate = parseFloat(document.getElementById('customDefaultRateInput').value);
+            if (!isNaN(newRate)) {
+                appData.defaultRate = newRate;
+                saveToLocal();
+                renderActiveAccountDetails();
+            }
+            closeModal('defaultRateModal');
+        }
+
+        // --- NAVIGATION TABS ---
+        function switchMainTab(tab) {
+            if (tab === 'accounts') {
+                document.getElementById('accountsTabSection').classList.remove('hidden');
+                document.getElementById('tanksTabSection').classList.add('hidden');
+                document.getElementById('navAccountsBtn').className = "px-4 py-2 rounded-lg text-sm font-semibold bg-ioclOrange text-white shadow transition flex items-center space-x-2";
+                document.getElementById('navTanksBtn').className = "px-4 py-2 rounded-lg text-sm font-semibold bg-ioclBlue hover:bg-white/10 text-white border border-white/20 transition flex items-center space-x-2";
+            } else {
+                document.getElementById('accountsTabSection').classList.add('hidden');
+                document.getElementById('tanksTabSection').classList.remove('hidden');
+                document.getElementById('navTanksBtn').className = "px-4 py-2 rounded-lg text-sm font-semibold bg-ioclOrange text-white shadow transition flex items-center space-x-2";
+                document.getElementById('navAccountsBtn').className = "px-4 py-2 rounded-lg text-sm font-semibold bg-ioclBlue hover:bg-white/10 text-white border border-white/20 transition flex items-center space-x-2";
+                renderTanks();
+                renderTankHistory();
+            }
+        }
+
+        // --- RENDER ALL UI ---
+        function renderAll() {
+            renderAccountSidebar();
+            renderActiveAccountDetails();
+            renderTanks();
+            renderTankHistory();
+            calculateOverallTotals();
+        }
+
+        // --- ACCOUNTS LOGIC ---
+        function calculateAccountBalance(acc) {
+            let bal = Number(acc.openingBalance) || 0;
+            acc.entries.forEach(en => {
+                bal += (Number(en.debit) || 0) - (Number(en.credit) || 0);
+            });
+            return bal;
+        }
+
+        function calculateOverallTotals() {
+            let totalBal = 0;
+            appData.accounts.forEach(acc => {
+                totalBal += calculateAccountBalance(acc);
+            });
+            document.getElementById('overallTotalBalance').innerText = '₹' + totalBal.toFixed(2);
+            document.getElementById('overallTotalAccounts').innerText = appData.accounts.length;
+        }
+
+        function renderAccountSidebar() {
+            const container = document.getElementById('accountSidebarList');
+            const search = document.getElementById('accountSearchInput').value.toLowerCase();
+            container.innerHTML = '';
+
+            const filteredAccs = appData.accounts.filter(a => a.name.toLowerCase().includes(search) || (a.code && a.code.toLowerCase().includes(search)));
+
+            if (filteredAccs.length === 0) {
+                container.innerHTML = `<div class="p-3 text-xs text-gray-400 text-center italic">No accounts found.</div>`;
+                return;
+            }
+
+            filteredAccs.forEach((acc, index) => {
+                const isActive = acc.id === activeAccountId;
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-lg border transition cursor-pointer flex items-center justify-between ${isActive ? 'bg-ioclBlue text-white border-ioclBlue shadow' : 'bg-ioclLightBg hover:bg-gray-100 border-gray-200 text-gray-800'}`;
+                div.onclick = () => { activeAccountId = acc.id; filteredEntriesCache = null; renderAll(); };
+
+                div.innerHTML = `
+                    <div class="truncate pr-2">
+                        <div class="font-bold text-xs">#${index+1} ${acc.name}</div>
+                        <div class="text-[10px] opacity-80 truncate">Code: ${acc.code || '-'}</div>
+                    </div>
+                    <div class="flex flex-col items-end space-y-1">
+                        <div class="flex space-x-1">
+                            <button onclick="event.stopPropagation(); moveAccount(${acc.id}, 'up')" class="w-5 h-5 bg-black/10 hover:bg-black/20 rounded flex items-center justify-center text-[10px]" title="Move Up"><i class="fa-solid fa-chevron-up"></i></button>
+                            <button onclick="event.stopPropagation(); moveAccount(${acc.id}, 'down')" class="w-5 h-5 bg-black/10 hover:bg-black/20 rounded flex items-center justify-center text-[10px]" title="Move Down"><i class="fa-solid fa-chevron-down"></i></button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function filterAccountList() {
+            renderAccountSidebar();
+        }
+
+        function moveAccount(id, direction) {
+            const idx = appData.accounts.findIndex(a => a.id === id);
+            if (idx === -1) return;
+            if (direction === 'up' && idx > 0) {
+                const temp = appData.accounts[idx];
+                appData.accounts[idx] = appData.accounts[idx-1];
+                appData.accounts[idx-1] = temp;
+            } else if (direction === 'down' && idx < appData.accounts.length - 1) {
+                const temp = appData.accounts[idx];
+                appData.accounts[idx] = appData.accounts[idx+1];
+                appData.accounts[idx+1] = temp;
+            }
+            saveToLocal();
+            renderAll();
+        }
+
+        function renderActiveAccountDetails() {
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            if (!acc) return;
+
+            document.getElementById('viewAccountName').innerText = acc.name;
+            document.getElementById('viewAccountSub').innerText = `Vehicle / Code: ${acc.code || '-'} | Opening Balance: ₹${acc.openingBalance}`;
+            
+            const totalBal = calculateAccountBalance(acc);
+            document.getElementById('viewAccountBalance').innerText = '₹' + totalBal.toFixed(2);
+            document.getElementById('currentDefaultRateBadge').innerText = `Default Fuel: HSD | Default Rate: ₹${appData.defaultRate}`;
+
+            const vStatusContainer = document.getElementById('vehicleLiveStatusContainer');
+            vStatusContainer.innerHTML = '';
+            
+            let hasUnclassified = false;
+            let unclassLiters = 0, unclassDebit = 0, unclassCredit = 0;
+            acc.entries.forEach(en => {
+                const vName = en.vehicle ? en.vehicle.trim() : "";
+                const isRegistered = acc.vehicles && acc.vehicles.some(v => v.no.toUpperCase() === vName.toUpperCase());
+                if (!vName || !isRegistered) {
+                    if (vName !== "") {
+                        hasUnclassified = true;
+                        unclassLiters += Number(en.qnty) || 0;
+                        unclassDebit += Number(en.debit) || 0;
+                        unclassCredit += Number(en.credit) || 0;
+                    } else {
+                        hasUnclassified = true;
+                        unclassLiters += Number(en.qnty) || 0;
+                        unclassDebit += Number(en.debit) || 0;
+                        unclassCredit += Number(en.credit) || 0;
+                    }
+                }
+            });
+
+            let totalCardsCount = (acc.vehicles ? acc.vehicles.length : 0) + (hasUnclassified ? 1 : 0);
+
+            if (totalCardsCount === 0) {
+                vStatusContainer.innerHTML = `<div class="text-xs text-gray-400 italic col-span-3">No vehicles added yet. Add vehicles to view live statistics.</div>`;
+            } else {
+                if (acc.vehicles) {
+                    acc.vehicles.forEach(vehObj => {
+                        let vLiters = 0, vDebit = 0, vCredit = 0;
+                        acc.entries.forEach(en => {
+                            if (en.vehicle && en.vehicle.toUpperCase() === vehObj.no.toUpperCase()) {
+                                vLiters += Number(en.qnty) || 0;
+                                vDebit += Number(en.debit) || 0;
+                                vCredit += Number(en.credit) || 0;
+                            }
+                        });
+                        const opB = Number(vehObj.openingBal) || 0;
+                        const vNet = opB + vDebit - vCredit;
+
+                        const card = document.createElement('div');
+                        card.className = "bg-ioclLightBg p-3.5 rounded-xl border-2 border-gray-200 flex flex-col justify-between shadow-sm space-y-2 aspect-auto";
+                        card.innerHTML = `
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-xs text-ioclBlue flex items-center truncate"><i class="fa-solid fa-truck text-ioclOrange mr-1.5"></i>${vehObj.no}</span>
+                                <button onclick="removeVehicle('${vehObj.no}')" class="text-red-500 hover:text-red-700 text-xs" title="Remove Vehicle"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                            <div class="text-[10px] text-gray-500 flex justify-between">
+                                <span>Op. Bal: ₹${opB.toFixed(2)}</span>
+                                <span class="font-bold text-ioclBlue">Net: ₹${vNet.toFixed(2)}</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1 text-center pt-2 border-t border-gray-200 text-[11px]">
+                                <div>
+                                    <span class="text-gray-500 block text-[9px] uppercase font-semibold">Liters</span>
+                                    <span class="font-bold text-gray-800">${vLiters.toFixed(2)} L</span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-500 block text-[9px] uppercase font-semibold">Debit (+)</span>
+                                    <span class="font-bold text-orange-600">₹${vDebit.toFixed(2)}</span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-500 block text-[9px] uppercase font-semibold">Credit (-)</span>
+                                    <span class="font-bold text-emerald-600">₹${vCredit.toFixed(2)}</span>
+                                </div>
+                            </div>
+                        `;
+                        vStatusContainer.appendChild(card);
+                    });
+                }
+
+                if (hasUnclassified) {
+                    const unclassNet = unclassDebit - unclassCredit;
+                    const card = document.createElement('div');
+                    card.className = "bg-amber-50 p-3.5 rounded-xl border-2 border-amber-300 flex flex-col justify-between shadow-sm space-y-2 aspect-auto";
+                    card.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-xs text-amber-800 flex items-center truncate"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i>Unclassified Vehicle</span>
+                            <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold">Other</span>
+                        </div>
+                        <div class="text-[10px] text-gray-500 flex justify-between">
+                            <span>Entries without linked vehicle</span>
+                            <span class="font-bold text-amber-900">Net: ₹${unclassNet.toFixed(2)}</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1 text-center pt-2 border-t border-amber-200 text-[11px]">
+                            <div>
+                                <span class="text-gray-500 block text-[9px] uppercase font-semibold">Liters</span>
+                                <span class="font-bold text-gray-800">${unclassLiters.toFixed(2)} L</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-500 block text-[9px] uppercase font-semibold">Debit (+)</span>
+                                <span class="font-bold text-orange-600">₹${unclassDebit.toFixed(2)}</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-500 block text-[9px] uppercase font-semibold">Credit (-)</span>
+                                <span class="font-bold text-emerald-600">₹${unclassCredit.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    `;
+                    vStatusContainer.appendChild(card);
+                }
+            }
+
+            const vSelect = document.getElementById('inlineVehicle');
+            vSelect.innerHTML = `<option value="">-- Unclassified Vehicle --</option>`;
+            if (acc.vehicles) {
+                acc.vehicles.forEach(v => {
+                    vSelect.innerHTML += `<option value="${v.no}">${v.no}</option>`;
+                });
+            }
+
+            if (!editingEntryId) {
+                document.getElementById('inlineDate').value = new Date().toISOString().split('T')[0];
+                document.getElementById('inlineRate').value = appData.defaultRate;
+            }
+
+            renderEntriesTable(filteredEntriesCache || acc.entries);
+        }
+
+        function renderEntriesTable(entriesToRender) {
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            const tbody = document.getElementById('entriesTableBody');
+            tbody.innerHTML = '';
+
+            let runningBal = Number(acc.openingBalance) || 0;
+            let sumLiters = 0, sumDebit = 0, sumCredit = 0;
+
+            if (entriesToRender.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="13" class="p-4 text-center text-gray-400 italic">No transaction entries found.</td></tr>`;
+            } else {
+                entriesToRender.forEach((en, idx) => {
+                    runningBal += (Number(en.debit) || 0) - (Number(en.credit) || 0);
+                    sumLiters += Number(en.qnty) || 0;
+                    sumDebit += Number(en.debit) || 0;
+                    sumCredit += Number(en.credit) || 0;
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50 transition";
+                    tr.innerHTML = `
+                        <td class="p-3 font-medium">${idx + 1}</td>
+                        <td class="p-3">${en.date}</td>
+                        <td class="p-3">${en.slip || '-'}</td>
+                        <td class="p-3 font-semibold text-ioclBlue">${en.vehicle || '<span class="text-amber-600 italic">Unclassified</span>'}</td>
+                        <td class="p-3">${en.item}</td>
+                        <td class="p-3">${Number(en.qnty).toFixed(2)} L</td>
+                        <td class="p-3">₹${Number(en.rate).toFixed(2)}</td>
+                        <td class="p-3 font-medium">₹${Number(en.amount).toFixed(2)}</td>
+                        <td class="p-3 text-gray-600">₹${Number(en.cashBank).toFixed(2)}</td>
+                        <td class="p-3 font-semibold text-orange-600">₹${Number(en.debit).toFixed(2)}</td>
+                        <td class="p-3 font-semibold text-emerald-600">₹${Number(en.credit).toFixed(2)}</td>
+                        <td class="p-3 font-bold text-ioclBlue">₹${runningBal.toFixed(2)}</td>
+                        <td class="p-3 text-center space-x-1">
+                            <button onclick="editEntry(${en.id})" class="text-amber-600 hover:text-amber-800 p-1" title="Edit Entry"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteEntry(${en.id})" class="text-red-500 hover:text-red-700 p-1" title="Delete Entry"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            document.getElementById('summaryFilteredCount').innerText = entriesToRender.length;
+            document.getElementById('summaryTotalLiter').innerText = sumLiters.toFixed(2) + ' L';
+            document.getElementById('summaryTotalDebit').innerText = '₹' + sumDebit.toFixed(2);
+            document.getElementById('summaryTotalCredit').innerText = '₹' + sumCredit.toFixed(2);
+            document.getElementById('summaryNetBalance').innerText = '₹' + (sumDebit - sumCredit).toFixed(2);
+        }
+
+        function addVehicleToActiveAccount() {
+            const input = document.getElementById('newVehicleInput');
+            const opInput = document.getElementById('newVehicleOpBal');
+            const vNo = input.value.trim().toUpperCase();
+            if (!vNo) return;
+            const opBal = parseFloat(opInput.value) || 0;
+
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            if (!acc.vehicles) acc.vehicles = [];
+            
+            if (!acc.vehicles.some(v => v.no === vNo)) {
+                acc.vehicles.push({ no: vNo, openingBal: opBal });
+                input.value = '';
+                opInput.value = '';
+                saveToLocal();
+                renderAll();
+            } else {
+                alert('Vehicle number already exists in this account.');
+            }
+        }
+
+        function removeVehicle(vNo) {
+            if (confirm(`Are you sure you want to delete vehicle "${vNo}" from this account?`)) {
+                const acc = appData.accounts.find(a => a.id === activeAccountId);
+                acc.vehicles = acc.vehicles.filter(v => v.no !== vNo);
+                saveToLocal();
+                renderAll();
+            }
+        }
+
+        function applyFilters() {
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            const from = document.getElementById('filterFromDate').value;
+            const to = document.getElementById('filterToDate').value;
+            const vFilter = document.getElementById('filterVehicleNo').value.trim().toLowerCase();
+            const slipFilter = document.getElementById('filterSlipNo').value.trim().toLowerCase();
+
+            filteredEntriesCache = acc.entries.filter(en => {
+                let match = true;
+                if (from && en.date < from) match = false;
+                if (to && en.date > to) match = false;
+                if (vFilter && (!en.vehicle || !en.vehicle.toLowerCase().includes(vFilter))) match = false;
+                if (slipFilter && (!en.slip || !en.slip.toLowerCase().includes(slipFilter))) match = false;
+                return match;
+            });
+
+            renderEntriesTable(filteredEntriesCache);
+        }
+
+        function resetFilters() {
+            document.getElementById('filterFromDate').value = '';
+            document.getElementById('filterToDate').value = '';
+            document.getElementById('filterVehicleNo').value = '';
+            document.getElementById('filterSlipNo').value = '';
+            filteredEntriesCache = null;
+            renderActiveAccountDetails();
+        }
+
+        function toggleDirectEntryForm() {
+            const container = document.getElementById('directEntryFormContainer');
+            const btnText = document.getElementById('toggleEntryBtnText');
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                btnText.innerText = "Close Entry Form";
+                if (!editingEntryId) {
+                    document.getElementById('inlineDate').value = new Date().toISOString().split('T')[0];
+                    document.getElementById('inlineRate').value = appData.defaultRate;
+                    document.getElementById('inlineItem').value = 'DIESEL';
+                }
+            } else {
+                container.classList.add('hidden');
+                btnText.innerText = "Add New Entry";
+                cancelEditEntry();
+            }
+        }
+
+        function calculateInlineAmount() {
+            const q = parseFloat(document.getElementById('inlineQnty').value) || 0;
+            const r = parseFloat(document.getElementById('inlineRate').value) || 0;
+            const amt = q * r;
+            document.getElementById('inlineAmount').value = amt.toFixed(2);
+            document.getElementById('inlineDebit').value = amt.toFixed(2);
+        }
+
+        function submitDirectEntry(e) {
+            e.preventDefault();
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            
+            const qnty = parseFloat(document.getElementById('inlineQnty').value) || 0;
+            const rate = parseFloat(document.getElementById('inlineRate').value) || appData.defaultRate;
+            const amount = parseFloat(document.getElementById('inlineAmount').value) || (qnty * rate);
+            const cashBank = parseFloat(document.getElementById('inlineCashBank').value) || 0;
+            const debit = parseFloat(document.getElementById('inlineDebit').value) || 0;
+            const credit = parseFloat(document.getElementById('inlineCredit').value) || 0;
+
+            if (editingEntryId) {
+                const en = acc.entries.find(item => item.id === editingEntryId);
+                if (en) {
+                    en.date = document.getElementById('inlineDate').value;
+                    en.slip = document.getElementById('inlineSlip').value.trim();
+                    en.vehicle = document.getElementById('inlineVehicle').value;
+                    en.item = document.getElementById('inlineItem').value;
+                    en.qnty = qnty;
+                    en.rate = rate;
+                    en.amount = amount;
+                    en.cashBank = cashBank;
+                    en.debit = debit;
+                    en.credit = credit;
+                }
+                editingEntryId = null;
+                document.getElementById('entryFormTitle').innerHTML = `<i class="fa-solid fa-pen-to-square text-ioclOrange"></i><span>New Transaction Entry Line</span>`;
+                document.getElementById('saveEntryBtn').innerHTML = `<i class="fa-solid fa-plus"></i><span>Save Entry</span>`;
+            } else {
+                const newEn = {
+                    id: Date.now(),
+                    date: document.getElementById('inlineDate').value,
+                    slip: document.getElementById('inlineSlip').value.trim(),
+                    vehicle: document.getElementById('inlineVehicle').value,
+                    item: document.getElementById('inlineItem').value,
+                    qnty: qnty,
+                    rate: rate,
+                    amount: amount,
+                    cashBank: cashBank,
+                    debit: debit,
+                    credit: credit
+                };
+                acc.entries.push(newEn);
+            }
+            
+            document.getElementById('inlineSlip').value = '';
+            document.getElementById('inlineVehicle').value = '';
+            document.getElementById('inlineItem').value = 'DIESEL';
+            document.getElementById('inlineQnty').value = '0';
+            document.getElementById('inlineRate').value = appData.defaultRate;
+            document.getElementById('inlineAmount').value = '0';
+            document.getElementById('inlineCashBank').value = '0';
+            document.getElementById('inlineDebit').value = '0';
+            document.getElementById('inlineCredit').value = '0';
+            document.getElementById('inlineDate').value = new Date().toISOString().split('T')[0];
+
+            document.getElementById('directEntryFormContainer').classList.add('hidden');
+            document.getElementById('toggleEntryBtnText').innerText = "Add New Entry";
+
+            filteredEntriesCache = null;
+            saveToLocal();
+            renderAll();
+        }
+
+        function editEntry(enId) {
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            const en = acc.entries.find(item => item.id === enId);
+            if (!en) return;
+
+            editingEntryId = en.id;
+            document.getElementById('inlineDate').value = en.date;
+            document.getElementById('inlineSlip').value = en.slip || '';
+            document.getElementById('inlineVehicle').value = en.vehicle || '';
+            document.getElementById('inlineItem').value = en.item || 'DIESEL';
+            document.getElementById('inlineQnty').value = en.qnty || 0;
+            document.getElementById('inlineRate').value = en.rate || appData.defaultRate;
+            document.getElementById('inlineAmount').value = en.amount || 0;
+            document.getElementById('inlineCashBank').value = en.cashBank || 0;
+            document.getElementById('inlineDebit').value = en.debit || 0;
+            document.getElementById('inlineCredit').value = en.credit || 0;
+
+            document.getElementById('entryFormTitle').innerHTML = `<i class="fa-solid fa-pen-to-square text-ioclOrange"></i><span>Edit Transaction Entry (ID: ${en.id})</span>`;
+            document.getElementById('saveEntryBtn').innerHTML = `<i class="fa-solid fa-check"></i><span>Update Entry</span>`;
+
+            document.getElementById('directEntryFormContainer').classList.remove('hidden');
+            document.getElementById('toggleEntryBtnText').innerText = "Close Entry Form";
+            window.scrollTo({ top: 400, behavior: 'smooth' });
+        }
+
+        function cancelEditEntry() {
+            editingEntryId = null;
+            document.getElementById('entryFormTitle').innerHTML = `<i class="fa-solid fa-pen-to-square text-ioclOrange"></i><span>New Transaction Entry Line</span>`;
+            document.getElementById('saveEntryBtn').innerHTML = `<i class="fa-solid fa-plus"></i><span>Save Entry</span>`;
+            document.getElementById('inlineSlip').value = '';
+            document.getElementById('inlineVehicle').value = '';
+            document.getElementById('inlineItem').value = 'DIESEL';
+            document.getElementById('inlineQnty').value = '0';
+            document.getElementById('inlineRate').value = appData.defaultRate;
+            document.getElementById('inlineAmount').value = '0';
+            document.getElementById('inlineCashBank').value = '0';
+            document.getElementById('inlineDebit').value = '0';
+            document.getElementById('inlineCredit').value = '0';
+            document.getElementById('inlineDate').value = new Date().toISOString().split('T')[0];
+        }
+
+        function deleteEntry(enId) {
+            if (confirm('Are you sure you want to delete this entry?')) {
+                const acc = appData.accounts.find(a => a.id === activeAccountId);
+                acc.entries = acc.entries.filter(e => e.id !== enId);
+                filteredEntriesCache = null;
+                saveToLocal();
+                renderAll();
+            }
+        }
+
+        function openAddAccountModal() { document.getElementById('addAccountModal').classList.remove('hidden'); }
+        function openEditAccountModal() {
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            document.getElementById('editAccName').value = acc.name;
+            document.getElementById('editAccCode').value = acc.code;
+            document.getElementById('editAccOpeningBal').value = acc.openingBalance;
+            document.getElementById('editAccountModal').classList.remove('hidden');
+        }
+        function openTankReadingModal() {
+            const nowStr = new Date().toISOString().slice(0, 16);
+            document.getElementById('tankOpDateTime').value = nowStr;
+            document.getElementById('tankClDateTime').value = nowStr;
+            document.getElementById('tankReadingModal').classList.remove('hidden');
+        }
+        function closeModal(modalId) { document.getElementById(modalId).classList.add('hidden'); }
+
+        function submitAddAccount(e) {
+            e.preventDefault();
+            const name = document.getElementById('newAccName').value.trim();
+            const code = document.getElementById('newAccCode').value.trim();
+            const openingBalance = parseFloat(document.getElementById('newAccOpeningBal').value) || 0;
+
+            const newAcc = {
+                id: Date.now(),
+                name: name,
+                code: code,
+                openingBalance: openingBalance,
+                vehicles: [],
+                entries: []
+            };
+
+            appData.accounts.push(newAcc);
+            activeAccountId = newAcc.id;
+            closeModal('addAccountModal');
+            document.getElementById('addAccountForm').reset();
+            saveToLocal();
+            renderAll();
+        }
+
+        function submitEditAccount(e) {
+            e.preventDefault();
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+            acc.name = document.getElementById('editAccName').value.trim();
+            acc.code = document.getElementById('editAccCode').value.trim();
+            acc.openingBalance = parseFloat(document.getElementById('editAccOpeningBal').value) || 0;
+
+            closeModal('editAccountModal');
+            saveToLocal();
+            renderAll();
+        }
+
+        function deleteCurrentAccount() {
+            if (appData.accounts.length <= 1) {
+                alert('Cannot delete the last remaining account sheet.');
+                return;
+            }
+            if (confirm('Are you sure you want to delete this entire account sheet?')) {
+                appData.accounts = appData.accounts.filter(a => a.id !== activeAccountId);
+                activeAccountId = appData.accounts[0].id;
+                saveToLocal();
+                renderAll();
+            }
+        }
+
+        function renderTanks() {
+            for (let i = 1; i <= 3; i++) {
+                const t = appData.tanks[i];
+                const curStock = Number(t.closing) || 0;
+                const percent = Math.min(100, Math.max(0, (curStock / t.capacity) * 100));
+
+                document.getElementById(`tank${i}Volume`).innerText = curStock.toFixed(2) + ' Ltr';
+                document.getElementById(`tank${i}Ullage`).innerText = (t.capacity - curStock).toFixed(2) + ' Ltr';
+                document.getElementById(`tank${i}Op`).innerText = t.opening;
+                document.getElementById(`tank${i}Cl`).innerText = t.closing;
+                document.getElementById(`tank${i}Percent`).innerText = percent.toFixed(1) + '%';
+                document.getElementById(`tank${i}Liquid`).style.height = percent + '%';
+            }
+        }
+
+        function renderTankHistory() {
+            const tbody = document.getElementById('tankHistoryTableBody');
+            tbody.innerHTML = '';
+            if (!appData.tankHistory || appData.tankHistory.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-gray-400 italic">No tank history logs found.</td></tr>`;
+                return;
+            }
+            appData.tankHistory.forEach((log, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50 transition";
+                tr.innerHTML = `
+                    <td class="p-3 font-medium">${idx + 1}</td>
+                    <td class="p-3 font-bold text-ioclBlue">${log.tankName}</td>
+                    <td class="p-3">${log.opening} L</td>
+                    <td class="p-3 text-gray-600">${log.opTime}</td>
+                    <td class="p-3">${log.closing} L</td>
+                    <td class="p-3 text-gray-600">${log.clTime}</td>
+                    <td class="p-3 font-bold text-ioclOrange">${Number(log.stock).toFixed(2)} L</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function submitTankReadings(e) {
+            e.preventDefault();
+            const tId = document.getElementById('tankSelectId').value;
+            const op = parseFloat(document.getElementById('tankOpeningReading').value) || 0;
+            const cl = parseFloat(document.getElementById('tankClosingReading').value) || 0;
+            const opTime = document.getElementById('tankOpDateTime').value.replace('T', ' ');
+            const clTime = document.getElementById('tankClDateTime').value.replace('T', ' ');
+
+            appData.tanks[tId].opening = op;
+            appData.tanks[tId].closing = cl;
+            appData.tanks[tId].opTime = opTime;
+            appData.tanks[tId].clTime = clTime;
+
+            const tankNames = { 1: "Tank 1 [MS - Petrol]", 2: "Tank 2 [HSD - Diesel 1]", 3: "Tank 3 [HSD - Diesel 2]" };
+            const curStock = cl;
+
+            if (!appData.tankHistory) appData.tankHistory = [];
+            appData.tankHistory.unshift({
+                id: Date.now(),
+                tankName: tankNames[tId],
+                opening: op,
+                closing: cl,
+                opTime: opTime,
+                clTime: clTime,
+                stock: curStock
+            });
+
+            closeModal('tankReadingModal');
+            saveToLocal();
+            renderTanks();
+            renderTankHistory();
+        }
+
+        function generateSingleStatementPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const acc = appData.accounts.find(a => a.id === activeAccountId);
+
+            doc.setFillColor(11, 37, 69);
+            doc.rect(0, 0, 210, 30, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(16);
+            doc.text("MURLIDHAR FILLING STATION", 14, 15);
+            doc.setFontSize(10);
+            doc.text("Account Statement: " + acc.name, 14, 23);
+
+            doc.setTextColor(50, 50, 50);
+            doc.setFontSize(11);
+            doc.text(`Vehicle / Code: ${acc.code || '-'}`, 14, 40);
+            doc.text(`Opening Balance: Rs. ${acc.openingBalance}`, 14, 47);
+            doc.text(`Current Total Balance: Rs. ${calculateAccountBalance(acc).toFixed(2)}`, 14, 54);
+
+            const tableData = [];
+            let runBal = Number(acc.openingBalance) || 0;
+            acc.entries.forEach((en, idx) => {
+                runBal += (Number(en.debit) || 0) - (Number(en.credit) || 0);
+                tableData.push([
+                    idx + 1,
+                    en.date,
+                    en.slip || '-',
+                    en.vehicle || 'Unclassified',
+                    en.item,
+                    Number(en.qnty).toFixed(2) + ' L',
+                    'Rs. ' + Number(en.rate).toFixed(2),
+                    'Rs. ' + Number(en.amount).toFixed(2),
+                    'Rs. ' + Number(en.debit).toFixed(2),
+                    'Rs. ' + Number(en.credit).toFixed(2),
+                    'Rs. ' + runBal.toFixed(2)
+                ]);
+            });
+
+            doc.autoTable({
+                startY: 62,
+                head: [['S.No', 'Date', 'Slip', 'Vehicle', 'Item', 'Qnty', 'Rate', 'Amount', 'Debit', 'Credit', 'Balance']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: { fillColor: [11, 37, 69] },
+                styles: { fontSize: 8, cellPadding: 2 }
+            });
+
+            doc.save(`${acc.name.replace(/[^a-zA-Z0-9]/g, '_')}_statement.pdf`);
+        }
+
+        function generateAllAccountsPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            doc.setFillColor(11, 37, 69);
+            doc.rect(0, 0, 210, 30, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(16);
+            doc.text("MURLIDHAR FILLING STATION", 14, 15);
+            doc.setFontSize(10);
+            doc.text("All Accounts Summary Report", 14, 23);
+
+            const tableData = [];
+            let totalAll = 0;
+            appData.accounts.forEach((acc, idx) => {
+                const bal = calculateAccountBalance(acc);
+                totalAll += bal;
+                const vList = acc.vehicles ? acc.vehicles.map(v => v.no).join(', ') : '-';
+                tableData.push([
+                    idx + 1,
+                    acc.name,
+                    acc.code || '-',
+                    vList || '-',
+                    'Rs. ' + acc.openingBalance,
+                    'Rs. ' + bal.toFixed(2)
+                ]);
+            });
+
+            doc.autoTable({
+                startY: 40,
+                head: [['S.No', 'Account Name', 'Code', 'Vehicles', 'Opening Bal', 'Current Balance']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: { fillColor: [255, 103, 0] },
+                styles: { fontSize: 9 }
+            });
+
+            const finalY = doc.lastAutoTable.finalY + 10;
+            doc.setTextColor(11, 37, 69);
+            doc.setFontSize(12);
+            doc.text(`Total Accounts: ${appData.accounts.length}`, 14, finalY);
+            doc.text(`Total Balance Across All Accounts: Rs. ${totalAll.toFixed(2)}`, 14, finalY + 7);
+
+            doc.save(`Murlidhar_All_Accounts_Report.pdf`);
+        }
+
+        window.onload = function() {
+            loadFromLocal();
+            if (localStorage.getItem('murlidhar_logged_in') === 'true') {
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('appContainer').classList.remove('hidden');
+                renderAll();
+                setInterval(pollJSONBin, 10000);
+            }
+        };
+    </script>
+</body>
+</html>
